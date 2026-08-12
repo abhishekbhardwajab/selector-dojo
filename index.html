@@ -1,0 +1,846 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Selector Dojo — XPath &amp; CSS practice</title>
+  <style>
+    :root{
+      --paper:#E7EAF3;
+      --panel:#FFFFFF;
+      --ink:#161A2E;
+      --ink-soft:#5A6183;
+      --rule:#C7CDE0;
+      --signal:#1B57D6;        /* inspector blue: what your selector matched */
+      --signal-wash:rgba(27,87,214,.12);
+      --target:#E07A28;        /* devtools-margin orange: what you must hit */
+      --target-wash:rgba(224,122,40,.12);
+      --pass:#1F7A55;
+      --fail:#B32D46;
+      --mono: ui-monospace,"SF Mono","JetBrains Mono",Menlo,Consolas,"Liberation Mono",monospace;
+      --sans: system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+      --r:10px;
+    }
+    *{box-sizing:border-box}
+    html,body{margin:0}
+    body{
+      background:var(--paper);
+      color:var(--ink);
+      font-family:var(--sans);
+      font-size:15px;
+      line-height:1.5;
+      padding:18px;
+    }
+    .wrap{max-width:1240px;margin:0 auto}
+
+    /* ---------- header ---------- */
+    .top{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end;justify-content:space-between;margin-bottom:16px}
+    .eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:var(--ink-soft)}
+    h1{font-size:26px;letter-spacing:-.02em;margin:2px 0 0;font-weight:700}
+    h1 .slash{color:var(--signal)}
+    .progress{min-width:230px}
+    .bar{height:6px;background:var(--rule);border-radius:99px;overflow:hidden}
+    .bar > i{display:block;height:100%;width:0;background:var(--signal);transition:width .35s ease}
+    .progress .meta{display:flex;justify-content:space-between;font-family:var(--mono);font-size:11px;color:var(--ink-soft);margin-bottom:5px;letter-spacing:.06em}
+
+    /* ---------- layout ---------- */
+    .grid{display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);gap:16px;align-items:start}
+    @media (max-width:900px){ .grid{grid-template-columns:1fr} }
+    .panel{background:var(--panel);border:1px solid var(--rule);border-radius:var(--r)}
+    .panel > header{padding:12px 16px;border-bottom:1px solid var(--rule);display:flex;justify-content:space-between;align-items:center;gap:10px}
+    .panel h2{margin:0;font-size:13px;font-family:var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--ink-soft);font-weight:600}
+    .pad{padding:16px}
+
+    /* ---------- challenge ---------- */
+    .rank{font-family:var(--mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--signal)}
+    .ask{font-size:17px;line-height:1.45;margin:6px 0 12px;font-weight:600;letter-spacing:-.01em}
+    .rules{list-style:none;padding:0;margin:0 0 14px;display:flex;flex-direction:column;gap:6px}
+    .rules li{font-family:var(--mono);font-size:12px;color:var(--ink-soft);display:flex;gap:8px;align-items:flex-start}
+    .rules li b{color:var(--ink);font-weight:600}
+    .rules li::before{content:"›";color:var(--signal);font-weight:700}
+
+    .modes{display:inline-flex;border:1px solid var(--rule);border-radius:8px;overflow:hidden;margin-bottom:8px}
+    .modes button{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;padding:6px 12px;border:0;background:transparent;color:var(--ink-soft);cursor:pointer}
+    .modes button[aria-pressed="true"]{background:var(--ink);color:#fff}
+    .modes button:disabled{cursor:not-allowed;opacity:.45}
+
+    .entry{display:flex;gap:8px}
+    input[type=text].sel{
+      flex:1;min-width:0;font-family:var(--mono);font-size:14px;padding:11px 12px;
+      border:1px solid var(--rule);border-radius:8px;background:#FBFCFE;color:var(--ink)
+    }
+    input.sel:focus{outline:2px solid var(--signal);outline-offset:1px;border-color:var(--signal)}
+    .btn{font-family:var(--mono);font-size:12px;letter-spacing:.08em;text-transform:uppercase;padding:11px 14px;border-radius:8px;border:1px solid var(--ink);background:var(--ink);color:#fff;cursor:pointer}
+    .btn.ghost{background:transparent;color:var(--ink);border-color:var(--rule)}
+    .btn:hover{opacity:.88}
+    .btn:focus-visible,.modes button:focus-visible{outline:2px solid var(--signal);outline-offset:2px}
+
+    .live{font-family:var(--mono);font-size:12px;margin-top:9px;min-height:18px;color:var(--ink-soft)}
+    .live .n{color:var(--signal);font-weight:700}
+    .live.err{color:var(--fail)}
+
+    .verdict{margin-top:12px;border-radius:8px;padding:11px 13px;font-size:14px;display:none}
+    .verdict.show{display:block}
+    .verdict.ok{background:rgba(31,122,85,.10);border:1px solid rgba(31,122,85,.35);color:var(--pass)}
+    .verdict.no{background:rgba(179,45,70,.08);border:1px solid rgba(179,45,70,.3);color:var(--fail)}
+    .verdict b{display:block;font-family:var(--mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;margin-bottom:3px}
+
+    .aids{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+    .aids button{font-family:var(--mono);font-size:11px;letter-spacing:.06em;padding:7px 10px;border:1px solid var(--rule);background:transparent;border-radius:7px;color:var(--ink-soft);cursor:pointer}
+    .aids button:hover{color:var(--ink);border-color:var(--ink)}
+
+    .hint{margin-top:10px;padding:10px 12px;border-left:2px solid var(--target);background:var(--target-wash);font-size:14px;border-radius:0 8px 8px 0}
+    .teach{margin-top:12px;padding:12px 14px;border:1px solid var(--rule);border-radius:8px;background:#FBFCFE;font-size:14px;display:none}
+    .teach.show{display:block}
+    .teach h3{margin:0 0 6px;font-family:var(--mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-soft)}
+    .teach code, .hint code, .ask code, .rules code{font-family:var(--mono);font-size:.92em;background:var(--signal-wash);padding:1px 5px;border-radius:4px;color:var(--ink);word-break:break-word}
+    .equiv{margin-top:10px;display:grid;gap:6px;font-family:var(--mono);font-size:12.5px}
+    .equiv div{display:flex;gap:8px;align-items:flex-start}
+    .equiv span{color:var(--ink-soft);min-width:46px;flex:none}
+
+    /* ---------- stage (the page under test) ---------- */
+    .tabs{display:flex;gap:4px}
+    .tabs button{font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;padding:5px 10px;border:1px solid transparent;border-radius:6px;background:transparent;color:var(--ink-soft);cursor:pointer}
+    .tabs button[aria-pressed="true"]{background:var(--signal-wash);color:var(--signal);border-color:rgba(27,87,214,.3)}
+    .legend{display:flex;gap:14px;font-family:var(--mono);font-size:11px;color:var(--ink-soft);padding:8px 16px;border-bottom:1px solid var(--rule)}
+    .legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+    .legend .s{background:var(--signal-wash);box-shadow:inset 0 0 0 2px var(--signal)}
+    .legend .t{background:var(--target-wash);box-shadow:inset 0 0 0 2px var(--target)}
+    #view{padding:16px;overflow:auto}
+    #source{display:none;margin:0;padding:16px;font-family:var(--mono);font-size:12px;line-height:1.65;white-space:pre;overflow:auto;max-height:70vh;color:#2A3050}
+    .inspector{font-family:var(--mono);font-size:11.5px;color:var(--ink-soft);padding:8px 16px;border-top:1px solid var(--rule);min-height:32px}
+    .inspector b{color:var(--signal)}
+
+    /* match + target markers */
+    .dojo-match{box-shadow:inset 0 0 0 2px var(--signal) !important;background-color:var(--signal-wash) !important;position:relative;border-radius:3px}
+    .dojo-target{box-shadow:inset 0 0 0 2px var(--target) !important;background-color:var(--target-wash) !important;border-radius:3px}
+    .dojo-match.dojo-target{box-shadow:inset 0 0 0 2px var(--signal), 0 0 0 2px var(--target) !important}
+    .dojo-badge::after{
+      content:attr(data-tagline);position:absolute;top:-9px;left:-2px;z-index:5;
+      font-family:var(--mono);font-size:9px;letter-spacing:.04em;background:var(--signal);color:#fff;
+      padding:1px 5px;border-radius:3px;white-space:nowrap;pointer-events:none
+    }
+    @media (prefers-reduced-motion: no-preference){
+      .dojo-match{animation:pop .14s ease-out}
+      @keyframes pop{from{opacity:.3}to{opacity:1}}
+    }
+
+    /* ---------- the mock app inside the stage ---------- */
+    #stage{font-size:13px;color:#20263F;min-width:520px}
+    #stage .page{border:1px solid var(--rule);border-radius:8px;overflow:hidden}
+    #stage .topbar{display:flex;align-items:center;gap:14px;padding:10px 12px;background:#F3F5FB;border-bottom:1px solid var(--rule)}
+    #stage .title{font-size:14px;margin:0;font-weight:700}
+    #stage .nav{display:flex;gap:10px;flex:1}
+    #stage .nav-link{color:#41496B;text-decoration:none;padding:3px 7px;border-radius:5px;font-size:12px}
+    #stage .nav-link.active{background:#fff;box-shadow:0 0 0 1px var(--rule)}
+    #stage .btn{font:inherit;font-size:11.5px;padding:4px 9px;border-radius:5px;border:1px solid var(--rule);background:#fff;cursor:default}
+    #stage .btn.primary{background:var(--ink);color:#fff;border-color:var(--ink)}
+    #stage .btn.link{border:0;background:transparent;color:var(--signal);padding:2px 5px;text-decoration:underline}
+    #stage .summary{display:flex;gap:10px;padding:12px}
+    #stage .card{flex:1;border:1px solid var(--rule);border-radius:6px;padding:9px 11px;display:flex;flex-direction:column;gap:2px;background:#fff}
+    #stage .card .label{font-size:10.5px;text-transform:uppercase;letter-spacing:.1em;color:#6B7396}
+    #stage .card .value{font-size:19px;font-weight:700}
+    #stage .filters{display:flex;gap:10px;align-items:flex-end;padding:0 12px 12px;flex-wrap:wrap}
+    #stage .field{display:flex;flex-direction:column;gap:3px}
+    #stage .field label{font-size:10.5px;text-transform:uppercase;letter-spacing:.08em;color:#6B7396}
+    #stage input,#stage select{font:inherit;font-size:12px;padding:4px 6px;border:1px solid var(--rule);border-radius:5px;background:#fff}
+    #stage .grid{width:100%;border-collapse:separate;border-spacing:0;font-size:12px}
+    #stage .grid th{text-align:left;font-size:10.5px;text-transform:uppercase;letter-spacing:.08em;color:#6B7396;padding:6px 10px;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);background:#F7F8FC}
+    #stage .grid td{padding:6px 10px;border-bottom:1px solid #E4E8F2}
+    #stage .badge{display:inline-block;font-size:10.5px;padding:1px 7px;border-radius:99px;font-weight:600}
+    #stage .badge.pass{background:rgba(31,122,85,.14);color:var(--pass)}
+    #stage .badge.fail{background:rgba(179,45,70,.12);color:var(--fail)}
+    #stage .badge.skip{background:#E9ECF4;color:#5A6183}
+    #stage .panel-side{padding:12px}
+    #stage .panel-side h2{font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:#6B7396;margin:0 0 6px}
+    #stage .defects{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:5px}
+    #stage .defect{display:flex;gap:9px;align-items:center;font-size:12px}
+    #stage .defect a{color:var(--signal)}
+    #stage .sev{font-size:10.5px;padding:1px 6px;border-radius:99px;background:#EDF0F7;color:#5A6183}
+    #stage .foot{padding:8px 12px;border-top:1px solid var(--rule);font-size:11px;color:#6B7396;background:#F7F8FC}
+    #stage .foot p{margin:0}
+
+    .sheet{margin-top:16px}
+    .sheet table{width:100%;border-collapse:collapse;font-size:13px}
+    .sheet th,.sheet td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--rule);vertical-align:top}
+    .sheet th{font-family:var(--mono);font-size:10.5px;text-transform:uppercase;letter-spacing:.1em;color:var(--ink-soft)}
+    .sheet td:first-child{font-family:var(--mono);white-space:nowrap;color:var(--signal)}
+    details > summary{cursor:pointer;font-family:var(--mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-soft);padding:12px 16px}
+    details[open] > summary{border-bottom:1px solid var(--rule)}
+    .foot-note{font-size:12px;color:var(--ink-soft);text-align:center;margin:18px 0 4px;font-family:var(--mono)}
+  </style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="top">
+    <div>
+      <div class="eyebrow">Practice range for locators</div>
+      <h1>Selector <span class="slash">//</span> Dojo</h1>
+    </div>
+    <div class="progress">
+      <div class="meta"><span id="rankName">Rank 1 · Reading the tree</span><span id="count">0 / 15</span></div>
+      <div class="bar"><i id="barFill"></i></div>
+    </div>
+  </div>
+
+  <div class="grid">
+
+    <!-- LEFT: the challenge -->
+    <section class="panel">
+      <header>
+        <h2>Challenge <span id="chNum">01</span></h2>
+        <div class="tabs">
+          <button id="prevBtn" class="ghost" title="Previous challenge">←</button>
+          <button id="nextBtn" class="ghost" title="Next challenge">→</button>
+        </div>
+      </header>
+      <div class="pad">
+        <div class="rank" id="chRank"></div>
+        <p class="ask" id="chAsk"></p>
+        <ul class="rules" id="chRules"></ul>
+
+        <div class="modes" id="modeSwitch">
+          <button data-mode="xpath" aria-pressed="true">XPath</button>
+          <button data-mode="css" aria-pressed="false">CSS</button>
+        </div>
+
+        <div class="entry">
+          <input type="text" class="sel" id="selInput" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="//tag[@attr='value']">
+          <button class="btn" id="checkBtn">Check</button>
+        </div>
+        <div class="live" id="live">Type a selector — matches light up on the right as you go.</div>
+
+        <div class="verdict" id="verdict"></div>
+        <div id="hintBox"></div>
+
+        <div class="aids">
+          <button id="hintBtn">Hint</button>
+          <button id="targetBtn" aria-pressed="true">Hide target</button>
+          <button id="revealBtn">Show answer</button>
+          <button id="resetBtn">Reset progress</button>
+        </div>
+
+        <div class="teach" id="teach"></div>
+      </div>
+    </section>
+
+    <!-- RIGHT: the page under test -->
+    <section class="panel">
+      <header>
+        <h2>Page under test</h2>
+        <div class="tabs">
+          <button id="tabView" aria-pressed="true">Rendered</button>
+          <button id="tabSource" aria-pressed="false">HTML</button>
+        </div>
+      </header>
+      <div class="legend">
+        <span><i class="s"></i>your matches</span>
+        <span><i class="t"></i>the target</span>
+        <span>click any element to inspect it</span>
+      </div>
+      <div id="view"><div id="stage"></div></div>
+      <pre id="source"></pre>
+      <div class="inspector" id="inspector">Clicked element shows up here.</div>
+    </section>
+  </div>
+
+  <section class="panel sheet">
+    <details>
+      <summary>Axis cheat sheet — open when stuck</summary>
+      <div class="pad">
+        <table>
+          <thead><tr><th>Step</th><th>What it selects</th><th>CSS equivalent</th></tr></thead>
+          <tbody>
+          <tr><td>/</td><td>direct child</td><td><code>&gt;</code></td></tr>
+          <tr><td>//</td><td>descendant at any depth</td><td>space</td></tr>
+          <tr><td>.</td><td>the current node</td><td>&mdash;</td></tr>
+          <tr><td>..</td><td>the parent (same as <code>parent::*</code>)</td><td>none — CSS cannot go up</td></tr>
+          <tr><td>parent::tag</td><td>parent, if it is that tag</td><td>none</td></tr>
+          <tr><td>ancestor::tag</td><td>every enclosing element of that tag</td><td>none</td></tr>
+          <tr><td>ancestor-or-self::tag</td><td>same, plus the node itself</td><td>none</td></tr>
+          <tr><td>following-sibling::tag</td><td>later siblings, same parent</td><td><code>~</code> (or <code>+</code> for the next one)</td></tr>
+          <tr><td>preceding-sibling::tag</td><td>earlier siblings, same parent</td><td>none</td></tr>
+          <tr><td>following::tag</td><td>everything that starts after this node closes, anywhere in the document</td><td>none</td></tr>
+          <tr><td>preceding::tag</td><td>everything that ended before this node started, excluding ancestors</td><td>none</td></tr>
+          <tr><td>child::tag</td><td>the long form of <code>/tag</code></td><td>&gt;</td></tr>
+          <tr><td>descendant::tag</td><td>the long form of <code>//tag</code></td><td>space</td></tr>
+          <tr><td>[@attr='v']</td><td>attribute predicate</td><td><code>[attr="v"]</code></td></tr>
+          <tr><td>[text()='v']</td><td>exact text of a direct text node</td><td>none</td></tr>
+          <tr><td>[normalize-space()='v']</td><td>text with whitespace collapsed — safer than <code>text()</code></td><td>none</td></tr>
+          <tr><td>[contains(@class,'v')]</td><td>substring match — matches <code>inactive</code> when you meant <code>active</code></td><td><code>.v</code> (exact token)</td></tr>
+          <tr><td>(expr)[2]</td><td>the 2nd node of the whole result set</td><td><code>:nth-of-type</code>, roughly</td></tr>
+          <tr><td>expr[2]</td><td>a node that is 2nd within its own parent</td><td><code>:nth-child</code>, roughly</td></tr>
+          <tr><td>[last()]</td><td>the final node in that context</td><td><code>:last-child</code></td></tr>
+          <tr><td>count(expr)</td><td>how many nodes match — useful for computing a column index</td><td>none</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </details>
+  </section>
+
+  <p class="foot-note">Progress saves automatically. 15 challenges, five ranks.</p>
+</div>
+
+<script>
+  (function(){
+    "use strict";
+
+    /* ============ the page under test ============ */
+    var SOURCE = [
+      '<div id="app" class="page">',
+      '  <header class="topbar">',
+      '    <h1 class="title">QA Console</h1>',
+      '    <nav class="nav">',
+      '      <a href="/runs" class="nav-link active">Runs</a>',
+      '      <a href="/suites" class="nav-link">Suites</a>',
+      '      <a href="/defects" class="nav-link">Defects</a>',
+      '    </nav>',
+      '    <button id="newRun" class="btn primary" type="button">New Run</button>',
+      '  </header>',
+      '',
+      '  <section class="summary">',
+      '    <div class="card" data-metric="passed"><span class="label">Passed</span><span class="value">128</span></div>',
+      '    <div class="card" data-metric="failed"><span class="label">Failed</span><span class="value">7</span></div>',
+      '    <div class="card" data-metric="skipped"><span class="label">Skipped</span><span class="value">12</span></div>',
+      '  </section>',
+      '',
+      '  <form id="filters" class="filters">',
+      '    <div class="field">',
+      '      <label for="suite">Suite</label>',
+      '      <input id="suite" name="suite" type="text" value="Regression">',
+      '    </div>',
+      '    <div class="field">',
+      '      <label for="owner">Owner</label>',
+      '      <input id="owner" name="owner" type="text" value="">',
+      '    </div>',
+      '    <div class="field">',
+      '      <label for="env">Environment</label>',
+      '      <select id="env" name="env">',
+      '        <option value="qa">QA</option>',
+      '        <option value="uat" selected>UAT</option>',
+      '        <option value="prod">Prod</option>',
+      '      </select>',
+      '    </div>',
+      '    <button class="btn" type="submit">Apply</button>',
+      '  </form>',
+      '',
+      '  <table id="results" class="grid">',
+      '    <thead>',
+      '      <tr>',
+      '        <th>Test ID</th><th>Name</th><th>Status</th><th>Duration</th><th>Actions</th>',
+      '      </tr>',
+      '    </thead>',
+      '    <tbody>',
+      '      <tr class="row" data-id="TC-001">',
+      '        <td class="id">TC-001</td>',
+      '        <td class="name">Login with valid credentials</td>',
+      '        <td class="status"><span class="badge pass">Passed</span></td>',
+      '        <td class="time">1.4s</td>',
+      '        <td class="actions"><button class="btn link rerun">Re-run</button><button class="btn link log">Log</button></td>',
+      '      </tr>',
+      '      <tr class="row" data-id="TC-002">',
+      '        <td class="id">TC-002</td>',
+      '        <td class="name">Reset password link expires</td>',
+      '        <td class="status"><span class="badge fail">Failed</span></td>',
+      '        <td class="time">3.1s</td>',
+      '        <td class="actions"><button class="btn link rerun">Re-run</button><button class="btn link log">Log</button></td>',
+      '      </tr>',
+      '      <tr class="row" data-id="TC-003">',
+      '        <td class="id">TC-003</td>',
+      '        <td class="name">Bulk upload rejects bad CSV</td>',
+      '        <td class="status"><span class="badge skip">Skipped</span></td>',
+      '        <td class="time">0.0s</td>',
+      '        <td class="actions"><button class="btn link rerun">Re-run</button><button class="btn link log">Log</button></td>',
+      '      </tr>',
+      '      <tr class="row" data-id="TC-004">',
+      '        <td class="id">TC-004</td>',
+      '        <td class="name">Audit trail records approver</td>',
+      '        <td class="status"><span class="badge fail">Failed</span></td>',
+      '        <td class="time">2.7s</td>',
+      '        <td class="actions"><button class="btn link rerun">Re-run</button><button class="btn link log">Log</button></td>',
+      '      </tr>',
+      '      <tr class="row" data-id="TC-005">',
+      '        <td class="id">TC-005</td>',
+      '        <td class="name">Session times out after idle</td>',
+      '        <td class="status"><span class="badge pass">Passed</span></td>',
+      '        <td class="time">5.2s</td>',
+      '        <td class="actions"><button class="btn link rerun">Re-run</button><button class="btn link log">Log</button></td>',
+      '      </tr>',
+      '    </tbody>',
+      '  </table>',
+      '',
+      '  <aside class="panel-side">',
+      '    <h2>Recent defects</h2>',
+      '    <ul class="defects">',
+      '      <li class="defect open"><a href="/d/9001">DEF-9001</a><span class="sev high">High</span></li>',
+      '      <li class="defect closed"><a href="/d/9002">DEF-9002</a><span class="sev low">Low</span></li>',
+      '      <li class="defect open"><a href="/d/9003">DEF-9003</a><span class="sev medium">Medium</span></li>',
+      '    </ul>',
+      '  </aside>',
+      '',
+      '  <footer class="foot"><p>Build <span id="build">2026.08.10</span></p></footer>',
+      '</div>'
+    ].join('\n');
+
+    /* parse a private copy so // starts at the mock page, not at this trainer */
+    var doc = new DOMParser().parseFromString(
+      '<!doctype html><html><head></head><body>' + SOURCE + '</body></html>', 'text/html');
+    var uid = 0;
+    Array.prototype.forEach.call(doc.body.querySelectorAll('*'), function(el){
+      el.setAttribute('data-uid', String(++uid));
+    });
+
+    var stage = document.getElementById('stage');
+    stage.innerHTML = doc.body.innerHTML;
+    document.getElementById('source').textContent = SOURCE;
+
+    /* ============ challenges ============ */
+    var RANKS = ['Rank 1 · Reading the tree','Rank 2 · Predicates','Rank 3 · Sideways','Rank 4 · Upward and onward','Rank 5 · Black belt'];
+
+    var CH = [
+      { rank:0, mode:'xpath', expect:'h1',
+        ask:'Select the console heading.',
+        rules:['<code>//</code> means "anywhere below", so a path can start deep instead of at the root.'],
+        hints:['One tag name is enough here.','Start with two slashes, then the tag.'],
+        sol:{xpath:'//h1', css:'h1'},
+        teach:'<code>//h1</code> is a relative path: search the whole document for any <code>h1</code>. The absolute form <code>/html/body/div/header/h1</code> matches the same node but breaks the moment a developer wraps anything in a new div. In automation you almost always want the relative form.'},
+
+      { rank:0, mode:'either', expect:'#newRun',
+        ask:'Select the New Run button by its id — try it in XPath, then flip to CSS and do it again.',
+        rules:['An id is the cheapest, most stable hook on a page. Reach for it first.'],
+        hints:['XPath predicates go in square brackets: <code>[@id=\'...\']</code>.','CSS uses <code>#</code> in front of the id.'],
+        sol:{xpath:"//button[@id='newRun']", css:'#newRun'},
+        teach:'<code>//*[@id=\'newRun\']</code> works too — <code>*</code> means any tag. Naming the tag is slightly faster and documents intent. Note the shapes: XPath puts the condition in brackets after the tag, CSS glues it onto the tag.'},
+
+      { rank:0, mode:'either', expect:'.badge.pass',
+        ask:'Select every badge for a test that passed. There are two.',
+        rules:['The class attribute holds two words: <code>badge pass</code>.'],
+        hints:['In CSS, chained classes with no space mean "both on the same element".','In XPath, <code>@class</code> is the whole string <code>"badge pass"</code>, so <code>=</code> must match all of it — or use <code>contains()</code>.'],
+        sol:{xpath:"//span[@class='badge pass']", css:'.badge.pass'},
+        teach:'<code>contains(@class,\'pass\')</code> also works here, but it is a substring test — it would happily match <code>class="passive"</code> or <code>class="bypassed"</code>. The safe idiom is <code>contains(concat(\' \',normalize-space(@class),\' \'),\' pass \')</code>, which pads the string so it can only match a whole word. CSS <code>.pass</code> does that word matching for you.'},
+
+      { rank:1, mode:'xpath', expect:'.nav-link[href="/defects"]',
+        ask:'Select the Defects link — using its visible text, not its href or class.',
+        rules:['Forbidden: <code>@href</code>, <code>@class</code>.','This is something CSS cannot do at all.'],
+        forbid:[{re:/@href/,msg:'That uses @href — this one is about matching text.'},{re:/@class/,msg:'That uses @class — this one is about matching text.'}],
+        hints:['<code>text()</code> returns the direct text node of an element.','<code>//a[text()=\'Defects\']</code>.'],
+        sol:{xpath:"//a[normalize-space()='Defects']", css:null, cssNote:'CSS has no text matcher. This is one of the two reasons XPath still earns its place.'},
+        teach:'Prefer <code>normalize-space()</code> over <code>text()</code>. <code>text()</code> compares the raw text node, so a stray newline or leading space in the markup breaks it. <code>normalize-space()</code> trims and collapses whitespace first. For partial matches use <code>contains(normalize-space(),\'Defe\')</code> — handy for labels that get a suffix like a count badge.'},
+
+      { rank:1, mode:'xpath', expect:'.summary .card:nth-child(2)',
+        ask:'Select the second summary card — without touching its data-metric attribute.',
+        rules:['Forbidden: <code>data-metric</code>.'],
+        forbid:[{re:/data-metric/,msg:'data-metric is off limits — solve it positionally.'}],
+        hints:['A number in brackets is a position predicate.','<code>(//div[@class=\'card\'])[2]</code>.'],
+        sol:{xpath:"(//div[@class='card'])[2]", css:'.summary .card:nth-child(2)'},
+        teach:'Position in XPath is 1-based, not 0-based. The parentheses matter: <code>(//div[@class=\'card\'])[2]</code> means "gather all matching cards, then take the 2nd of that list". Without parentheses, <code>//div[@class=\'card\'][2]</code> means "any card that is the 2nd such card inside its own parent". Here both land on the same node, which is exactly why the difference bites people later — the next challenge shows it properly.'},
+
+      { rank:1, mode:'xpath', expect:'#results tbody .id',
+        ask:'Select the Test ID cell of every row — five nodes — without using a class or data-id.',
+        rules:['Forbidden: <code>class</code>, <code>data-id</code>.','Watch your match count: if you see 1, you fell into the trap.'],
+        forbid:[{re:/class/,msg:'No classes on this one — use position.'},{re:/data-id/,msg:'data-id is off limits here.'}],
+        hints:['The Test ID is the first cell in each row.','<code>//tbody/tr/td[1]</code> — the predicate applies per row.'],
+        sol:{xpath:'//tbody/tr/td[1]', css:'#results tbody td:first-child'},
+        teach:'Here is the trap in the open. <code>//tbody/tr/td[1]</code> gives five nodes — for each <code>tr</code> context, take its first <code>td</code>. <code>(//tbody/tr/td)[1]</code> gives one node — flatten all 25 cells, take the first. Same characters, different grouping. When a Selenium script mysteriously drives only the first row, this is usually why.'},
+
+      { rank:2, mode:'xpath', expect:'#owner',
+        ask:'Select the Owner input by walking from its label — the input has no useful attribute of its own.',
+        rules:['Required: <code>following-sibling</code>.','Forbidden: <code>@id</code>, <code>@name</code>.'],
+        require:[{re:/following-sibling/,msg:'Use the following-sibling axis — that is the skill being drilled.'}],
+        forbid:[{re:/@id|@name/,msg:'No @id or @name — walk from the label instead.'}],
+        hints:['Anchor on the stable thing (the label text), then step sideways.','<code>//label[normalize-space()=\'Owner\']/following-sibling::input</code>.'],
+        sol:{xpath:"//label[normalize-space()='Owner']/following-sibling::input", css:'#filters .field:nth-child(2) input'},
+        teach:'This is the single most useful pattern in form testing: anchor on the visible label, which QA and the business both agree on, then hop to the control. <code>following-sibling::input</code> takes every later sibling that is an input; add <code>[1]</code> for just the next one. CSS can do a near-equivalent with <code>label + input</code>, but only for siblings and only forwards.'},
+
+      { rank:2, mode:'xpath', expect:'label[for="env"]',
+        ask:'Now go the other way: from the Environment select, grab its label.',
+        rules:['Required: <code>preceding-sibling</code>.','Forbidden: <code>@for</code>.'],
+        require:[{re:/preceding-sibling/,msg:'Use the preceding-sibling axis.'}],
+        forbid:[{re:/@for/,msg:'@for is off limits — step backwards from the select.'}],
+        hints:['Start at <code>//select[@id=\'env\']</code>, then step back.','<code>//select[@id=\'env\']/preceding-sibling::label</code>.'],
+        sol:{xpath:"//select[@id='env']/preceding-sibling::label", css:null, cssNote:'CSS has no backwards sibling combinator. You would have to restructure the selector to start from the label.'},
+        teach:'Sibling axes count outwards from the node, not in document order: <code>preceding-sibling::label[1]</code> is the nearest label above, not the topmost one. That reversal catches people. Useful for reading a validation message that sits before a field, or the header that introduces a block.'},
+
+      { rank:2, mode:'xpath', expect:'tr[data-id="TC-002"]',
+        ask:'Select the row of the first failed test, starting from its status badge.',
+        rules:['Required: <code>..</code> or <code>parent::</code>.','Forbidden: <code>data-id</code>.','Careful: a summary card also contains the word Failed, and it comes first in the document.'],
+        require:[{re:/\.\.|parent::/,msg:'Climb with .. or parent:: — that is the drill.'}],
+        forbid:[{re:/data-id/,msg:'data-id is off limits — climb from the badge.'}],
+        hints:['The badge sits in a td, and that td sits in the tr. Two steps up.','Match the text alone and you land on a summary card. Scope it: <code>(//span[contains(@class,\'badge\')][normalize-space()=\'Failed\'])[1]/../..</code>'],
+        sol:{xpath:"(//span[contains(@class,'badge')][normalize-space()='Failed'])[1]/../..", css:null, cssNote:'CSS cannot climb. :has() gets close — tr:has(.badge.fail) — but that selects both failed rows, not the first.'},
+        teach:'Two things happened here. First, <code>//span[normalize-space()=\'Failed\']</code> alone also hits the summary card label, which sits earlier in the document — so <code>[1]</code> picks the wrong node entirely. Stacked predicates <code>[contains(@class,\'badge\')][normalize-space()=\'Failed\']</code> read as AND and fix it. Second, <code>..</code> is shorthand for <code>parent::node()</code>, and each one hard-codes a level of nesting: wrap the badge in one more div and the locator silently points somewhere else. For more than one level up, <code>ancestor::tr</code> is the durable choice — that is the next rank.'},
+
+      { rank:3, mode:'xpath', expect:'aside.panel-side',
+        ask:'From the DEF-9003 link, select the whole panel that contains it.',
+        rules:['Required: <code>ancestor</code>.'],
+        require:[{re:/ancestor/,msg:'Use the ancestor axis on this one.'}],
+        hints:['ancestor:: looks at every enclosing element, at any depth.','<code>//a[normalize-space()=\'DEF-9003\']/ancestor::aside</code>.'],
+        sol:{xpath:"//a[normalize-space()='DEF-9003']/ancestor::aside", css:null, cssNote:'No upward traversal in CSS.'},
+        teach:'<code>ancestor::aside</code> does not care how many levels sit between — that is what makes it survive layout refactors, unlike a chain of <code>..</code>. Two variants worth knowing: <code>ancestor::div[1]</code> is the nearest enclosing div (again, counting outwards), and <code>ancestor-or-self::</code> includes the starting node, which matters when your anchor might already be the container you want.'},
+
+      { rank:3, mode:'xpath', expect:'#suite, #owner',
+        ask:'Select every text input that appears after the Suite label anywhere in the document. There are two.',
+        rules:['Required: <code>following::</code>.','Forbidden: <code>following-sibling</code>, <code>@for</code>.'],
+        require:[{re:/following::/,msg:'This one needs the following axis, not a sibling hop.'}],
+        forbid:[{re:/following-sibling/,msg:'following-sibling stays inside one parent — that is the point of this challenge.'},{re:/@for/,msg:'Anchor on the label text, not @for.'}],
+        hints:['following:: leaves the parent and keeps going down the document.','<code>//label[normalize-space()=\'Suite\']/following::input</code>.'],
+        sol:{xpath:"//label[normalize-space()='Suite']/following::input", css:null, cssNote:'CSS sibling combinators cannot cross out of the parent element.'},
+        teach:'<code>following::</code> is everything that opens after this node closes, regardless of nesting — so it reaches the Owner input in a completely different <code>div.field</code>. <code>following-sibling::</code> would return nothing here, because the label\'s only later sibling is its own input. Powerful and blunt: it is easy to match far more than you meant, so pair it with a tight node test or a <code>[1]</code>.'},
+
+      { rank:3, mode:'either', expect:'li.defect.open > a',
+        ask:'Select the links of the open defects only. Two of the three.',
+        rules:['Required in XPath: <code>contains(</code>.','Forbidden: <code>href</code>.'],
+        require:[{re:/contains\(/,msg:'Use contains() to test the class list.'}],
+        forbid:[{re:/href/,msg:'No href — filter on the state class instead.'}],
+        hints:['Filter the li on its class, then step down to the a.','<code>//li[contains(@class,\'open\')]/a</code>.'],
+        sol:{xpath:"//li[contains(@class,'open')]/a", css:'li.defect.open > a'},
+        teach:'Filter the container, then descend — this is how you scope a locator to a state. Careful though: <code>contains(@class,\'open\')</code> would also match <code>reopened</code> or <code>open-draft</code>. Because the class here is <code>defect open</code>, the padded form <code>contains(concat(\' \',normalize-space(@class),\' \'),\' open \')</code> is the version that survives a designer adding new state classes.'},
+
+      { rank:4, mode:'xpath', expect:'tr[data-id="TC-002"] .rerun',
+        ask:'Select the Re-run button belonging to TC-002 — the classic grid problem.',
+        rules:['Forbidden: <code>data-id</code>. Pretend that attribute does not exist.','Every row has an identical Re-run button, so a plain <code>//button</code> match is worth five nodes.'],
+        forbid:[{re:/data-id/,msg:'data-id is off limits — that is the whole exercise.'}],
+        hints:['Identify the row by the text of one of its cells, then descend into it.','<code>//tr[td=\'TC-002\']//button[contains(@class,\'rerun\')]</code>. Or start at the cell and use following-sibling.'],
+        sol:{xpath:"//tr[td='TC-002']//button[contains(@class,'rerun')]", css:null, cssNote:'Without the data-id you would need :has(), and even then CSS cannot match on cell text.'},
+        teach:'<code>//tr[td=\'TC-002\']</code> reads as "a row that has some td whose string value is TC-002" — comparing a node set to a string is true if <em>any</em> node matches. The alternative route is horizontal: <code>//td[normalize-space()=\'TC-002\']/following-sibling::td//button[contains(@class,\'rerun\')]</code>. Prefer the row-scoped version: it survives column reordering, and it reads like the test case does.'},
+
+      { rank:4, mode:'xpath', expect:'tr[data-id="TC-004"] .time',
+        ask:'Select the Duration cell for TC-004 by computing the column position from its header — no class, no data-id.',
+        rules:['Required: <code>count(</code>.','Forbidden: <code>data-id</code>, <code>time</code>.','If someone inserts a column tomorrow, your locator should still be right.'],
+        require:[{re:/count\(/,msg:'This one is about count() — derive the column index.'}],
+        forbid:[{re:/data-id/,msg:'data-id is off limits.'},{re:/time/,msg:'The class "time" is off limits — compute the column instead.'}],
+        hints:['The Duration header has 3 headers before it, so it is column 4 — but count them, do not hard-code 4.','<code>count(//th[normalize-space()=\'Duration\']/preceding-sibling::th)+1</code> gives the index; use it inside <code>td[...]</code>.'],
+        sol:{xpath:"//tr[td='TC-004']/td[count(//th[normalize-space()='Duration']/preceding-sibling::th)+1]", css:null, cssNote:'CSS cannot compute an index from content.'},
+        teach:'This is the locator that does not break when a column is added. The predicate is an expression, not just a literal: XPath evaluates <code>count(...)+1</code> to 4 at runtime and uses it as the position. Same trick works for "the cell under the column whose header contains X" in any data grid. Worth putting behind a helper method in your page objects rather than pasting it around.'},
+
+      { rank:4, mode:'css', expect:'.card[data-metric="failed"] .value',
+        ask:'Finish in CSS: select the number inside the Failed summary card, using the data attribute.',
+        rules:['Required: <code>[data-metric</code>.','Mode is locked to CSS for this one.'],
+        require:[{re:/\[data-metric/,msg:'Use the attribute selector on data-metric.'}],
+        hints:['CSS attribute selectors look like <code>[attr="value"]</code> and can be chained onto a class.','<code>.card[data-metric="failed"] .value</code>.'],
+        sol:{css:'.card[data-metric="failed"] .value', xpath:"//div[@data-metric='failed']/span[@class='value']"},
+        teach:'CSS should be your default when it can do the job: it is faster in most drivers, easier to read in a review, and less likely to encode layout. Switch to XPath only for what CSS genuinely cannot express — text matching and upward or backwards traversal. A good rule for a team standard: id &gt; stable data attribute &gt; CSS &gt; XPath, and a comment on every XPath explaining why CSS was not enough.'}
+    ];
+
+    /* ============ state ============ */
+    var idx = 0, mode = 'xpath', hintLevel = 0, showTarget = true;
+    var solved = {}, revealed = {};
+    var STORE_KEY = 'selector-dojo:progress:v1';
+
+    var els = {
+      chNum:document.getElementById('chNum'), chRank:document.getElementById('chRank'),
+      chAsk:document.getElementById('chAsk'), chRules:document.getElementById('chRules'),
+      input:document.getElementById('selInput'), live:document.getElementById('live'),
+      verdict:document.getElementById('verdict'), hintBox:document.getElementById('hintBox'),
+      teach:document.getElementById('teach'), count:document.getElementById('count'),
+      rankName:document.getElementById('rankName'), bar:document.getElementById('barFill'),
+      modeSwitch:document.getElementById('modeSwitch'), inspector:document.getElementById('inspector')
+    };
+
+    function expectedUids(ch){
+      return Array.prototype.map.call(doc.querySelectorAll(ch.expect), function(el){
+        return el.getAttribute('data-uid');
+      });
+    }
+
+    /* ============ evaluation ============ */
+    function runXPath(expr){
+      var r = doc.evaluate(expr, doc, null, XPathResult.ANY_TYPE, null);
+      if(r.resultType === XPathResult.NUMBER_TYPE) return {value:String(r.numberValue)};
+      if(r.resultType === XPathResult.STRING_TYPE) return {value:'"'+r.stringValue+'"'};
+      if(r.resultType === XPathResult.BOOLEAN_TYPE) return {value:String(r.booleanValue)};
+      var nodes = [], n;
+      while((n = r.iterateNext())) nodes.push(n);
+      return {nodes:nodes};
+    }
+
+    function evaluate(expr, useMode){
+      if(!expr.trim()) return {nodes:[], nonElements:0};
+      try{
+        if(useMode === 'css'){
+          return {nodes: Array.prototype.slice.call(doc.querySelectorAll(expr)), nonElements:0};
+        }
+        var out = runXPath(expr);
+        if(out.value !== undefined) return {value:out.value};
+        var elsFound = [], other = 0;
+        out.nodes.forEach(function(n){
+          if(n.nodeType === 1){ elsFound.push(n); }
+          else { other++; var host = n.ownerElement || n.parentNode; if(host && host.nodeType === 1) elsFound.push(host); }
+        });
+        return {nodes:elsFound, nonElements:other};
+      }catch(e){
+        return {error: (e && e.message) ? e.message : 'Invalid selector'};
+      }
+    }
+
+    var NO_PSEUDO = {INPUT:1,SELECT:1,IMG:1,BR:1,HR:1,OPTION:1,TEXTAREA:1};
+
+    function paint(result){
+      Array.prototype.forEach.call(stage.querySelectorAll('.dojo-match'), function(el){
+        el.classList.remove('dojo-match','dojo-badge');
+        el.removeAttribute('data-tagline');
+      });
+      Array.prototype.forEach.call(stage.querySelectorAll('.dojo-target'), function(el){
+        el.classList.remove('dojo-target');
+      });
+
+      if(showTarget && CH[idx]){
+        expectedUids(CH[idx]).forEach(function(u){
+          var el = stage.querySelector('[data-uid="'+u+'"]');
+          if(el) el.classList.add('dojo-target');
+        });
+      }
+      if(!result || !result.nodes) return;
+      result.nodes.forEach(function(node){
+        var el = stage.querySelector('[data-uid="'+node.getAttribute('data-uid')+'"]');
+        if(!el) return;
+        el.classList.add('dojo-match');
+        if(!NO_PSEUDO[el.tagName]){
+          el.classList.add('dojo-badge');
+          el.setAttribute('data-tagline', describe(el));
+        }
+      });
+    }
+
+    function describe(el){
+      var s = el.tagName.toLowerCase();
+      if(el.id) s += '#' + el.id;
+      var cls = (el.getAttribute('class')||'').split(/\s+/).filter(function(c){
+        return c && c.indexOf('dojo-') !== 0;
+      });
+      if(cls.length) s += '.' + cls.join('.');
+      return s;
+    }
+
+    function liveUpdate(){
+      var expr = els.input.value;
+      var res = evaluate(expr, mode);
+      els.live.classList.remove('err');
+      if(res.error){
+        els.live.classList.add('err');
+        els.live.textContent = 'Syntax: ' + res.error;
+        paint(null);
+        return;
+      }
+      if(res.value !== undefined){
+        els.live.textContent = 'Expression returns a value, not nodes: ' + res.value;
+        paint(null);
+        return;
+      }
+      if(!expr.trim()){
+        els.live.textContent = 'Type a selector — matches light up on the right as you go.';
+        paint(null);
+        return;
+      }
+      var extra = res.nonElements ? ' (' + res.nonElements + ' of them are attribute or text nodes)' : '';
+      els.live.innerHTML = '<span class="n">' + res.nodes.length + '</span> element' +
+        (res.nodes.length === 1 ? '' : 's') + ' matched' + extra;
+      paint(res);
+    }
+
+    /* ============ grading ============ */
+    function sameSet(a,b){
+      if(a.length !== b.length) return false;
+      var x = a.slice().sort(), y = b.slice().sort();
+      for(var i=0;i<x.length;i++){ if(x[i] !== y[i]) return false; }
+      return true;
+    }
+
+    function check(){
+      var ch = CH[idx], expr = els.input.value.trim();
+      if(!expr){ return say(false, 'Empty', 'Write a selector first.'); }
+
+      var i, rule;
+      if(ch.forbid){
+        for(i=0;i<ch.forbid.length;i++){
+          if(ch.forbid[i].re.test(expr)) return say(false, 'Constraint', ch.forbid[i].msg);
+        }
+      }
+      if(ch.require && (mode === 'xpath' || ch.mode === 'css')){
+        for(i=0;i<ch.require.length;i++){
+          if(!ch.require[i].re.test(expr)) return say(false, 'Constraint', ch.require[i].msg);
+        }
+      }
+
+      var res = evaluate(expr, mode);
+      if(res.error) return say(false, 'Syntax error', res.error);
+      if(res.value !== undefined) return say(false, 'Not a node set', 'That returns the value ' + res.value + '. Wrap it in a predicate so the expression still selects elements.');
+      if(res.nonElements) return say(false, 'Wrong node type', 'You matched attribute or text nodes. Select the element itself, not its attribute.');
+
+      var got = res.nodes.map(function(n){ return n.getAttribute('data-uid'); });
+      var want = expectedUids(ch);
+
+      if(sameSet(got, want)){
+        solved[idx] = true; save();
+        say(true, 'Correct', res.nodes.length + ' node' + (res.nodes.length===1?'':'s') + ', exactly the target.');
+        showTeach();
+        renderProgress();
+        return;
+      }
+      if(got.length === 0) return say(false, 'No match', 'Nothing matched. Check the tag name and quoting — XPath string literals need quotes inside the brackets.');
+      var wantSet = {}; want.forEach(function(u){ wantSet[u]=1; });
+      var hits = got.filter(function(u){ return wantSet[u]; }).length;
+      if(got.length > want.length) return say(false, 'Too broad', 'Matched ' + got.length + ' nodes, target is ' + want.length + '. ' + (hits ? 'The target is in there — narrow it down.' : 'None of them is the target.'));
+      return say(false, 'Too narrow', 'Matched ' + got.length + ' of the ' + want.length + ' target nodes.');
+    }
+
+    function say(ok, label, msg){
+      els.verdict.className = 'verdict show ' + (ok ? 'ok' : 'no');
+      els.verdict.innerHTML = '<b>' + label + '</b>' + msg;
+    }
+
+    function showTeach(){
+      var ch = CH[idx], html = '<h3>Why it works</h3>' + ch.teach + '<div class="equiv">';
+      html += '<div><span>XPath</span><code>' + esc(ch.sol.xpath || '—') + '</code></div>';
+      html += ch.sol.css
+        ? '<div><span>CSS</span><code>' + esc(ch.sol.css) + '</code></div>'
+        : '<div><span>CSS</span><code>not possible</code></div>';
+      if(ch.sol.cssNote) html += '<div><span></span>' + ch.sol.cssNote + '</div>';
+      els.teach.innerHTML = html + '</div>';
+      els.teach.classList.add('show');
+    }
+
+    function esc(s){
+      return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    }
+
+    /* ============ rendering ============ */
+    function render(){
+      var ch = CH[idx];
+      els.chNum.textContent = (idx+1 < 10 ? '0' : '') + (idx+1);
+      els.chRank.textContent = RANKS[ch.rank];
+      els.chAsk.innerHTML = ch.ask;
+      els.chRules.innerHTML = (ch.rules||[]).map(function(r){ return '<li>'+r+'</li>'; }).join('');
+
+      mode = ch.mode === 'css' ? 'css' : 'xpath';
+      Array.prototype.forEach.call(els.modeSwitch.children, function(b){
+        var m = b.getAttribute('data-mode');
+        b.setAttribute('aria-pressed', String(m === mode));
+        b.disabled = (ch.mode !== 'either');
+      });
+      els.input.placeholder = mode === 'css' ? '.class[attr="value"]' : "//tag[@attr='value']";
+
+      els.input.value = '';
+      els.verdict.className = 'verdict';
+      els.hintBox.innerHTML = '';
+      els.teach.classList.remove('show');
+      hintLevel = 0;
+      if(solved[idx] || revealed[idx]) showTeach();
+      liveUpdate();
+      renderProgress();
+      els.input.focus();
+    }
+
+    function renderProgress(){
+      var done = 0, i;
+      for(i=0;i<CH.length;i++){ if(solved[i]) done++; }
+      els.count.textContent = done + ' / ' + CH.length;
+      els.bar.style.width = (done / CH.length * 100) + '%';
+      els.rankName.textContent = RANKS[CH[idx].rank];
+    }
+
+    /* ============ persistence ============ */
+    function save(){
+      try{
+        if(window.storage && window.storage.set){
+          window.storage.set(STORE_KEY, JSON.stringify({solved:solved, revealed:revealed}));
+        }
+      }catch(e){ /* progress just will not persist; the dojo still works */ }
+    }
+    function load(){
+      try{
+        if(window.storage && window.storage.get){
+          window.storage.get(STORE_KEY).then(function(r){
+            if(!r || !r.value) return;
+            var d = JSON.parse(r.value);
+            solved = d.solved || {}; revealed = d.revealed || {};
+            renderProgress();
+          }).catch(function(){});
+        }
+      }catch(e){ /* no stored progress */ }
+    }
+
+    /* ============ wiring ============ */
+    els.input.addEventListener('input', liveUpdate);
+    els.input.addEventListener('keydown', function(e){ if(e.key === 'Enter') check(); });
+    document.getElementById('checkBtn').addEventListener('click', check);
+
+    document.getElementById('prevBtn').addEventListener('click', function(){
+      idx = (idx - 1 + CH.length) % CH.length; render();
+    });
+    document.getElementById('nextBtn').addEventListener('click', function(){
+      idx = (idx + 1) % CH.length; render();
+    });
+
+    els.modeSwitch.addEventListener('click', function(e){
+      var b = e.target.closest('button'); if(!b || b.disabled) return;
+      mode = b.getAttribute('data-mode');
+      Array.prototype.forEach.call(els.modeSwitch.children, function(x){
+        x.setAttribute('aria-pressed', String(x === b));
+      });
+      els.input.placeholder = mode === 'css' ? '.class[attr="value"]' : "//tag[@attr='value']";
+      liveUpdate();
+    });
+
+    document.getElementById('hintBtn').addEventListener('click', function(){
+      var hints = CH[idx].hints || [];
+      if(hintLevel >= hints.length){
+        els.hintBox.innerHTML = '<div class="hint">No hints left. Use Show answer, then come back to this one later.</div>';
+        return;
+      }
+      els.hintBox.innerHTML = '<div class="hint">' + hints[hintLevel] + '</div>';
+      hintLevel++;
+    });
+
+    document.getElementById('revealBtn').addEventListener('click', function(){
+      var ch = CH[idx];
+      revealed[idx] = true; save();
+      els.input.value = (mode === 'css' && ch.sol.css) ? ch.sol.css : (ch.sol.xpath || ch.sol.css);
+      liveUpdate();
+      showTeach();
+      say(false, 'Revealed', 'Counts as unsolved. Clear the box and rebuild it from memory before moving on.');
+    });
+
+    document.getElementById('targetBtn').addEventListener('click', function(){
+      showTarget = !showTarget;
+      this.setAttribute('aria-pressed', String(showTarget));
+      this.textContent = showTarget ? 'Hide target' : 'Show target';
+      liveUpdate();
+    });
+
+    document.getElementById('resetBtn').addEventListener('click', function(){
+      solved = {}; revealed = {}; save(); render();
+    });
+
+    document.getElementById('tabView').addEventListener('click', function(){
+      document.getElementById('view').style.display = '';
+      document.getElementById('source').style.display = 'none';
+      this.setAttribute('aria-pressed','true');
+      document.getElementById('tabSource').setAttribute('aria-pressed','false');
+    });
+    document.getElementById('tabSource').addEventListener('click', function(){
+      document.getElementById('view').style.display = 'none';
+      document.getElementById('source').style.display = 'block';
+      this.setAttribute('aria-pressed','true');
+      document.getElementById('tabView').setAttribute('aria-pressed','false');
+    });
+
+    stage.addEventListener('click', function(e){
+      var el = e.target.closest('[data-uid]');
+      if(!el) return;
+      e.preventDefault();
+      var parts = [], node = el, guard = 0;
+      while(node && node.hasAttribute && node.hasAttribute('data-uid') && guard++ < 12){
+        parts.unshift(describe(node));
+        node = node.parentElement;
+      }
+      els.inspector.innerHTML = '<b>' + esc(describe(el)) + '</b> &nbsp; ' + esc(parts.join(' › '));
+    });
+
+    render();
+    load();
+  })();
+</script>
+</body>
+</html>
